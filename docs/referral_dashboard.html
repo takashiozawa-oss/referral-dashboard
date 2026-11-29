@@ -758,7 +758,7 @@
     <div class="table-scroll"><table>
       <thead><tr>
         <th>依頼日</th><th>紹介元事業所</th><th>担当者</th><th>種別</th><th>拠点</th>
-        <th>患者名</th><th>主治医</th><th>ステータス</th><th>不成立理由</th><th>営業担当</th><th>備考</th><th>操作</th>
+        <th>患者名</th><th>患者ID</th><th>主治医</th><th>ステータス</th><th>不成立理由</th><th>営業担当</th><th>備考</th><th>操作</th>
       </tr></thead>
       <tbody id="listTableBody"></tbody>
     </table></div>
@@ -1101,6 +1101,19 @@
       <div class="modal-section">基本情報を修正</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
         <div class="form-group">
+          <label class="form-label">依頼日</label>
+          <input type="date" class="form-input" id="modalDate">
+        </div>
+        <div class="form-group">
+          <label class="form-label">拠点</label>
+          <select class="form-select" id="modalLocation">
+            <option>芝浦拠点</option>
+            <option>城東拠点</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
+        <div class="form-group">
           <label class="form-label">患者名</label>
           <input type="text" class="form-input" id="modalPatient" placeholder="患者名（漢字・ひらがな）">
         </div>
@@ -1109,12 +1122,15 @@
           <input type="text" class="form-input" id="modalDoctor" placeholder="担当医師名">
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
         <div class="form-group">
           <label class="form-label">担当者名</label>
           <input type="text" class="form-input" id="modalPerson" placeholder="担当者名">
         </div>
-        <div class="form-group"></div>
+        <div class="form-group">
+          <label class="form-label">患者ID <span style="font-size:10px;color:var(--ink-3);font-weight:400;">（カルテ立上げ後に入力）</span></label>
+          <input type="text" class="form-input" id="modalPatientId" placeholder="例：12345">
+        </div>
       </div>
       <div style="background:var(--surface);border-radius:8px;padding:10px 12px;margin-bottom:14px;">
         <div style="font-size:11px;font-weight:700;color:var(--ink-3);margin-bottom:8px;">📣 関連営業担当</div>
@@ -1651,7 +1667,7 @@ function buildListTable(){
   });
   document.getElementById('listCount').textContent=`${data.length}件`;
   const tb=document.getElementById('listTableBody');
-  if(!data.length){ tb.innerHTML=`<tr><td colspan="11"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">該当なし</div></div></td></tr>`; return; }
+  if(!data.length){ tb.innerHTML=`<tr><td colspan="12"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">該当なし</div></div></td></tr>`; return; }
   tb.innerHTML=data.map(d=>`
     <tr>
       <td>${d.date}</td>
@@ -1660,6 +1676,7 @@ function buildListTable(){
       <td><span class="type-badge ${typeClass(d.type)}">${d.type||'—'}</span></td>
       <td><span class="loc-badge ${locClass(d.location)}">${d.location||'—'}</span></td>
       <td style="font-size:12px;color:var(--ink-3);">${d.patient||'—'}</td>
+      <td style="font-size:12px;">${d.patientId ? '<span style="background:#e8f0fe;color:#1a56db;padding:2px 7px;border-radius:4px;font-weight:600;">'+d.patientId+'</span>' : '<span style="color:var(--ink-3);font-size:11px;">未登録</span>'}</td>
       <td style="font-size:12px;color:var(--ink-3);">${d.doctor||'—'}</td>
       <td>${statusBadge(d.status)}</td>
       <td style="font-size:12px;color:${d.status==='不成立'?'var(--red)':'var(--ink-3)'};">${d.reason||'—'}</td>
@@ -2271,9 +2288,12 @@ function openModal(idx){
   modalReason=d.reason||'';
   document.getElementById('modalInfo').innerHTML=
     `<strong>${d.org}</strong>（${d.type}）<br>依頼日：${d.date}　担当：${d.person||'—'}　拠点：${d.location}`;
+  document.getElementById('modalDate').value=d.date||'';
+  document.getElementById('modalLocation').value=d.location||'芝浦拠点';
   document.getElementById('modalNote').value=d.note||'';
   document.getElementById('modalNoteOk').value=d.note||'';
   document.getElementById('modalPatient').value=d.patient||'';
+  document.getElementById('modalPatientId').value=d.patientId||'';
   document.getElementById('modalDoctor').value=d.doctor||'';
   document.getElementById('modalPerson').value=d.person||'';
   document.getElementById('modalSales1').value=d.sales1||'';
@@ -2332,6 +2352,10 @@ function saveModal(){
   const newDoctor = document.getElementById('modalDoctor').value.trim();
   allData[editIdx].doctor = newDoctor;
   if(newPerson)  allData[editIdx].person  = newPerson;
+  const newDate = document.getElementById('modalDate').value;
+  if(newDate) allData[editIdx].date = newDate;
+  allData[editIdx].location = document.getElementById('modalLocation').value;
+  allData[editIdx].patientId = document.getElementById('modalPatientId').value.trim();
   allData[editIdx].sales1 = document.getElementById('modalSales1').value.trim();
   allData[editIdx].salesDate1 = document.getElementById('modalSalesDate1').value;
   allData[editIdx].sales2 = document.getElementById('modalSales2').value.trim();
@@ -2478,6 +2502,7 @@ function fetchFromGAS(){
         salesDate1: r['営業日1']||'',
         sales2:     r['営業担当2']||'',
         salesDate2: r['営業日2']||'',
+        patientId:  r['患者ID']||'',
       })).sort((a,b)=>b.date.localeCompare(a.date));
       document.getElementById('demoBanner').style.display='none';
       document.getElementById('headerStatus').innerHTML='<span class="status-dot connected"></span>スプレッドシート接続中';
@@ -2811,7 +2836,8 @@ function addRowObj(row) {
     row.date, row.org, row.person, row.type, row.location,
     row.patient, row.doctor || '', row.status || '調整中', row.reason || '', row.note || '',
     uniqueId,
-    row.sales1 || '', row.salesDate1 || '', row.sales2 || '', row.salesDate2 || ''
+    row.sales1 || '', row.salesDate1 || '', row.sales2 || '', row.salesDate2 || '',
+    row.patientId || ''  // P: 患者ID
   ]);
   return { success: true, id: uniqueId };
 }
@@ -2822,8 +2848,10 @@ function updateRowObj(row) {
   const rows = sh.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][10]) === String(row.id)) {  // K列（インデックス10）= 登録日時
-      if (row.patient) sh.getRange(i + 1, 6).setValue(row.patient);   // F: 患者名
+      if (row.date)    sh.getRange(i + 1, 1).setValue(row.date);       // A: 依頼日
       if (row.person)  sh.getRange(i + 1, 3).setValue(row.person);    // C: 担当者名
+      if (row.location)sh.getRange(i + 1, 5).setValue(row.location);  // E: 拠点
+      if (row.patient) sh.getRange(i + 1, 6).setValue(row.patient);   // F: 患者名
       sh.getRange(i + 1, 7).setValue(row.doctor  || '');              // G: 主治医
       sh.getRange(i + 1, 8).setValue(row.status);                     // H: ステータス
       sh.getRange(i + 1, 9).setValue(row.reason  || '');              // I: 不成立理由
@@ -2832,6 +2860,7 @@ function updateRowObj(row) {
       sh.getRange(i + 1, 13).setValue(row.salesDate1 || '');          // M: 営業日1
       sh.getRange(i + 1, 14).setValue(row.sales2 || '');              // N: 営業担当2
       sh.getRange(i + 1, 15).setValue(row.salesDate2 || '');          // O: 営業日2
+      sh.getRange(i + 1, 16).setValue(row.patientId || '');           // P: 患者ID
       return { success: true };
     }
   }
